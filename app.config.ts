@@ -117,9 +117,6 @@ const config: ExpoConfig = {
       {
         android: {
           buildArchs: ["arm64-v8a", "armeabi-v7a"],
-          minSdkVersion: 21,
-          targetSdkVersion: 34,
-          compileSdkVersion: 34,
           usesCleartextTraffic: false,
         },
       },
