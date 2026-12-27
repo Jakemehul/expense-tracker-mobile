@@ -22,11 +22,10 @@ import {
   createTimeString,
 } from "@/lib/daily-reminder-service";
 import {
-  getThemePreference,
-  setThemePreference,
   getThemeOptions,
   type ThemeMode,
 } from "@/lib/theme-preference-service";
+import { useThemeContext } from "@/lib/theme-provider";
 
 interface SettingsModalProps {
   visible: boolean;
@@ -46,9 +45,9 @@ export function SettingsModalFull({ visible, onClose }: SettingsModalProps) {
   const [showTimeModal, setShowTimeModal] = useState(false);
   const [selectedHour, setSelectedHour] = useState(9);
   const [selectedMinute, setSelectedMinute] = useState(0);
-  const [themePreference, setThemePreferenceState] = useState<ThemeMode>("system");
+  const { themePreference, setThemePreference } = useThemeContext();
 
-  // Load reminder and theme settings on mount
+  // Load reminder settings on mount
   useEffect(() => {
     const loadSettings = async () => {
       const settings = await getReminderSettings();
@@ -57,9 +56,6 @@ export function SettingsModalFull({ visible, onClose }: SettingsModalProps) {
       const { hours, minutes } = parseTimeString(settings.time);
       setSelectedHour(hours);
       setSelectedMinute(minutes);
-
-      const theme = await getThemePreference();
-      setThemePreferenceState(theme);
     };
     loadSettings();
   }, []);
@@ -81,11 +77,6 @@ export function SettingsModalFull({ visible, onClose }: SettingsModalProps) {
       await updateReminderSettings({ time: newTime });
     }
     setShowTimeModal(false);
-  };
-
-  const handleThemeChange = async (theme: ThemeMode) => {
-    setThemePreferenceState(theme);
-    await setThemePreference(theme);
   };
 
   const handleExportTransactionsCsv = async () => {
@@ -213,7 +204,7 @@ export function SettingsModalFull({ visible, onClose }: SettingsModalProps) {
                     {getThemeOptions().map((option) => (
                       <TouchableOpacity
                         key={option.value}
-                        onPress={() => handleThemeChange(option.value)}
+                        onPress={() => setThemePreference(option.value)}
                         className="flex-row items-center justify-between p-3 rounded-lg border"
                         style={{
                           backgroundColor:

@@ -1,63 +1,60 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { Appearance, View, useColorScheme as useSystemColorScheme } from "react-native";
+import { View, useColorScheme as useSystemColorScheme } from "react-native";
 import { colorScheme as nativewindColorScheme, vars } from "nativewind";
 
 import { SchemeColors, type ColorScheme } from "@/constants/theme";
-import { getThemePreference, getEffectiveTheme } from "@/lib/theme-preference-service";
+import {
+  getThemePreference,
+  getEffectiveTheme,
+  setThemePreference as saveThemePreference,
+  type ThemeMode,
+} from "@/lib/theme-preference-service";
 
 type ThemeContextValue = {
+  /** The colours on screen right now */
   colorScheme: ColorScheme;
-  setColorScheme: (scheme: ColorScheme) => void;
+  /** What the user picked: light, dark or follow the phone */
+  themePreference: ThemeMode;
+  setThemePreference: (preference: ThemeMode) => void;
 };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const systemScheme = useSystemColorScheme() ?? "light";
-  const [colorScheme, setColorSchemeState] = useState<ColorScheme>(systemScheme);
-  const [themePreference, setThemePreferenceState] = useState<"light" | "dark" | "system">(
-    "system"
+  const systemScheme: ColorScheme = useSystemColorScheme() === "dark" ? "dark" : "light";
+  const [themePreference, setThemePreferenceState] = useState<ThemeMode>("system");
+  // Worked out from the choice and the phone setting, so it can never go stale
+  const colorScheme = getEffectiveTheme(themePreference, systemScheme);
+
+  const applyPreference = useCallback((preference: ThemeMode) => {
+    // "system" removes any forced light/dark, so the app follows the phone again
+    nativewindColorScheme.set(preference);
+    setThemePreferenceState(preference);
+  }, []);
+
+  // Apply the saved choice on startup
+  useEffect(() => {
+    getThemePreference().then(applyPreference);
+  }, [applyPreference]);
+
+  const setThemePreference = useCallback(
+    (preference: ThemeMode) => {
+      applyPreference(preference);
+      void saveThemePreference(preference);
+    },
+    [applyPreference]
   );
 
-  // Load theme preference on mount
+  // Web only: keep the page's CSS variables in step
   useEffect(() => {
-    const loadThemePreference = async () => {
-      const preference = await getThemePreference();
-      setThemePreferenceState(preference);
-      const effectiveTheme = getEffectiveTheme(preference, systemScheme);
-      setColorSchemeState(effectiveTheme);
-    };
-    loadThemePreference();
-  }, []);
-
-  // Update theme when preference changes
-  useEffect(() => {
-    const effectiveTheme = getEffectiveTheme(themePreference, systemScheme);
-    setColorSchemeState(effectiveTheme);
-  }, [themePreference, systemScheme]);
-
-  const applyScheme = useCallback((scheme: ColorScheme) => {
-    nativewindColorScheme.set(scheme);
-    Appearance.setColorScheme?.(scheme);
-    if (typeof document !== "undefined") {
-      const root = document.documentElement;
-      root.dataset.theme = scheme;
-      root.classList.toggle("dark", scheme === "dark");
-      const palette = SchemeColors[scheme];
-      Object.entries(palette).forEach(([token, value]) => {
-        root.style.setProperty(`--color-${token}`, value);
-      });
-    }
-  }, []);
-
-  const setColorScheme = useCallback((scheme: ColorScheme) => {
-    setColorSchemeState(scheme);
-    applyScheme(scheme);
-  }, [applyScheme]);
-
-  useEffect(() => {
-    applyScheme(colorScheme);
-  }, [applyScheme, colorScheme]);
+    if (typeof document === "undefined") return;
+    const root = document.documentElement;
+    root.dataset.theme = colorScheme;
+    root.classList.toggle("dark", colorScheme === "dark");
+    Object.entries(SchemeColors[colorScheme]).forEach(([token, value]) => {
+      root.style.setProperty(`--color-${token}`, value);
+    });
+  }, [colorScheme]);
 
   const themeVariables = useMemo(
     () =>
@@ -78,9 +75,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo(
     () => ({
       colorScheme,
-      setColorScheme,
+      themePreference,
+      setThemePreference,
     }),
-    [colorScheme, setColorScheme]
+    [colorScheme, themePreference, setThemePreference]
   );
 
   return (
