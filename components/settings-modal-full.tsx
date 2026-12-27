@@ -120,7 +120,7 @@ export function SettingsModalFull({ visible, onClose }: SettingsModalProps) {
 
   const handleExportTransactionsPdf = async () => {
     try {
-      await ExportService.exportTransactionsPdf(transactions);
+      await ExportService.exportTransactionsPdf(transactions, categories);
       Alert.alert("Success", "Transactions exported as PDF");
       setShowExportModal(false);
     } catch (error) {

@@ -13,6 +13,7 @@ An offline-first mobile app for tracking income, expenses and budgets, built wit
 - Set monthly budgets by category, with alerts
 - View spending insights, trends and monthly summaries
 - Export transactions, category spending and summaries as CSV
+- Export transaction and category spending reports as PDF
 - Daily reminder notifications
 - Light and dark themes
 
@@ -40,7 +41,3 @@ Run the tests:
 ```bash
 pnpm test
 ```
-
-## Work in progress
-
-- PDF export

@@ -1,6 +1,49 @@
 import { Transaction, Category } from "./types";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
+import * as Print from "expo-print";
+import { Platform } from "react-native";
+
+/** Stop text typed by the user from being read as HTML in a report */
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/** Reports show the category name, falling back to the stored id */
+function categoryName(id: string, categories: Category[]): string {
+  return categories.find((c) => c.id === id)?.name ?? id;
+}
+
+/** Turn report HTML into a PDF (phone) or open the print dialog (web) */
+async function shareHtmlAsPdf(html: string, dialogTitle: string): Promise<void> {
+  if (Platform.OS === "web") {
+    // expo-print ignores custom HTML on web, so print it from a new window
+    const reportWindow = window.open("", "_blank");
+    if (!reportWindow) {
+      throw new Error("Allow pop-ups to export the PDF");
+    }
+    reportWindow.document.write(html);
+    reportWindow.document.close();
+    reportWindow.focus();
+    reportWindow.print();
+    return;
+  }
+
+  const { uri } = await Print.printToFileAsync({ html });
+
+  if (!(await Sharing.isAvailableAsync())) {
+    throw new Error("Sharing is not available on this device");
+  }
+  await Sharing.shareAsync(uri, {
+    mimeType: "application/pdf",
+    UTI: "com.adobe.pdf",
+    dialogTitle,
+  });
+}
 
 /**
  * Export service for generating CSV and PDF files
@@ -125,7 +168,10 @@ export class ExportService {
   /**
    * Generate HTML content for PDF export (transactions)
    */
-  static generateTransactionsHtml(transactions: Transaction[]): string {
+  static generateTransactionsHtml(
+    transactions: Transaction[],
+    categories: Category[] = []
+  ): string {
     const totalIncome = transactions
       .filter((t) => t.type === "income")
       .reduce((sum, t) => sum + t.amount, 0);
@@ -144,9 +190,9 @@ export class ExportService {
         <td style="padding: 8px; border-bottom: 1px solid #ddd;">
           <span style="padding: 4px 8px; border-radius: 4px; ${t.type === "income" ? "background-color: #d4edda; color: #155724;" : "background-color: #f8d7da; color: #721c24;"}">${t.type.toUpperCase()}</span>
         </td>
-        <td style="padding: 8px; border-bottom: 1px solid #ddd;">${t.category}</td>
+        <td style="padding: 8px; border-bottom: 1px solid #ddd;">${escapeHtml(categoryName(t.category, categories))}</td>
         <td style="padding: 8px; border-bottom: 1px solid #ddd; text-align: right;">₹${t.amount.toFixed(2)}</td>
-        <td style="padding: 8px; border-bottom: 1px solid #ddd;">${t.description || "-"}</td>
+        <td style="padding: 8px; border-bottom: 1px solid #ddd;">${escapeHtml(t.description || "-")}</td>
       </tr>
     `
       )
@@ -243,7 +289,7 @@ export class ExportService {
         const barWidth = (amount / totalExpense) * 300;
         return `
         <tr>
-          <td style="padding: 12px; border-bottom: 1px solid #ddd;">${category}</td>
+          <td style="padding: 12px; border-bottom: 1px solid #ddd;">${escapeHtml(categoryName(category, categories))}</td>
           <td style="padding: 12px; border-bottom: 1px solid #ddd; text-align: right;">₹${amount.toFixed(2)}</td>
           <td style="padding: 12px; border-bottom: 1px solid #ddd; text-align: center;">${categoryTransactionCount[category]}</td>
           <td style="padding: 12px; border-bottom: 1px solid #ddd;">
@@ -388,32 +434,23 @@ export class ExportService {
   }
 
   /**
-   * Export transactions to HTML file
+   * Export transactions as a PDF report
    */
-  static async exportTransactionsPdf(transactions: Transaction[]): Promise<void> {
+  static async exportTransactionsPdf(
+    transactions: Transaction[],
+    categories: Category[] = []
+  ): Promise<void> {
     try {
-      const html = this.generateTransactionsHtml(transactions);
-      const fileName = `expense-tracker-transactions-${new Date().toISOString().split("T")[0]}.html`;
-      const filePath = `${FileSystem.documentDirectory}${fileName}`;
-
-      await FileSystem.writeAsStringAsync(filePath, html);
-
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(filePath, {
-          mimeType: "text/html",
-          dialogTitle: "Export Transactions Report",
-        });
-      } else {
-        alert(`File saved to: ${filePath}`);
-      }
+      const html = this.generateTransactionsHtml(transactions, categories);
+      await shareHtmlAsPdf(html, "Export Transactions Report");
     } catch (error) {
-      console.error("Error exporting transactions HTML:", error);
+      console.error("Error exporting transactions PDF:", error);
       throw error;
     }
   }
 
   /**
-   * Export category spending to HTML file
+   * Export category spending as a PDF report
    */
   static async exportCategorySpendingPdf(
     transactions: Transaction[],
@@ -421,21 +458,9 @@ export class ExportService {
   ): Promise<void> {
     try {
       const html = this.generateCategorySpendingHtml(transactions, categories);
-      const fileName = `expense-tracker-category-spending-${new Date().toISOString().split("T")[0]}.html`;
-      const filePath = `${FileSystem.documentDirectory}${fileName}`;
-
-      await FileSystem.writeAsStringAsync(filePath, html);
-
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(filePath, {
-          mimeType: "text/html",
-          dialogTitle: "Export Category Spending Report",
-        });
-      } else {
-        alert(`File saved to: ${filePath}`);
-      }
+      await shareHtmlAsPdf(html, "Export Category Spending Report");
     } catch (error) {
-      console.error("Error exporting category spending HTML:", error);
+      console.error("Error exporting category spending PDF:", error);
       throw error;
     }
   }

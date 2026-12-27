@@ -13,7 +13,7 @@ import { ScreenContainer } from "@/components/screen-container";
 import { useTransactions } from "@/lib/transaction-context";
 import { CategoryBadge } from "@/components/category-badge";
 import { formatCategoryName } from "@/lib/types";
-import { exportTransactionsToPDF } from "@/lib/pdf-export-service";
+import { ExportService } from "@/lib/export-service";
 import { useState, useMemo } from "react";
 
 export default function TransactionsScreen() {
@@ -97,11 +97,7 @@ export default function TransactionsScreen() {
           <Pressable
             onPress={async () => {
               try {
-                const transactionsForExport = transactions.map((t) => ({
-                  ...t,
-                  categoryName: categories.find((c) => c.id === t.category)?.name || t.category,
-                }));
-                await exportTransactionsToPDF(transactionsForExport);
+                await ExportService.exportTransactionsPdf(transactions, categories);
                 Alert.alert("Success", "PDF exported successfully");
               } catch (error) {
                 Alert.alert("Error", "Failed to export PDF");
