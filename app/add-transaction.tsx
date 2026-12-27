@@ -101,10 +101,10 @@ export default function AddTransactionScreen() {
               setType("expense");
               setSelectedCategory("");
             }}
-            style={({ pressed }) => [{ opacity: pressed ? 0.7 : 1 }]}
+            style={({ pressed }) => [{ flex: 1, opacity: pressed ? 0.7 : 1 }]}
           >
             <View
-              className={`flex-1 py-3 px-4 rounded-lg border ${
+              className={`py-3 px-4 rounded-lg border ${
                 type === "expense"
                   ? "bg-red-500 border-red-500"
                   : "bg-surface border-border"
@@ -125,10 +125,10 @@ export default function AddTransactionScreen() {
               setType("income");
               setSelectedCategory("");
             }}
-            style={({ pressed }) => [{ opacity: pressed ? 0.7 : 1 }]}
+            style={({ pressed }) => [{ flex: 1, opacity: pressed ? 0.7 : 1 }]}
           >
             <View
-              className={`flex-1 py-3 px-4 rounded-lg border ${
+              className={`py-3 px-4 rounded-lg border ${
                 type === "income"
                   ? "bg-green-500 border-green-500"
                   : "bg-surface border-border"

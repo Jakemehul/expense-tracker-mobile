@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
-import { View, Text, ScrollView, TouchableOpacity, Animated } from "react-native";
+import { View, Text, ScrollView, TouchableOpacity, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
 import { ScreenContainer } from "@/components/screen-container";
 import { useBudgets } from "@/lib/budget-context";
@@ -8,10 +8,14 @@ import { BudgetStatusCard } from "@/components/budget-status-card";
 import { PieChart, BarChart } from "react-native-chart-kit";
 import { createBounceAnimation, createFadeInAnimation } from "@/lib/animations";
 
+const CHART_COLORS = ["#0a7ea4", "#22C55E", "#F59E0B", "#EF4444", "#8B5CF6"];
+
 export default function BudgetsScreen() {
   const router = useRouter();
   const { budgets, getBudgetStatus } = useBudgets();
-  const { transactions } = useTransactions();
+  const { transactions, categories } = useTransactions();
+  // Screen width minus the padding around the chart card
+  const chartWidth = useWindowDimensions().width - 66;
   const [chartType, setChartType] = useState<"pie" | "bar">("pie");
   const now = new Date();
 
@@ -42,7 +46,12 @@ export default function BudgetsScreen() {
   const topCategories = useMemo(() => {
     const categoryTotals: { [key: string]: number } = {};
     transactions
-      .filter((t) => t.type === "expense" && t.date.getMonth() === now.getMonth())
+      .filter(
+        (t) =>
+          t.type === "expense" &&
+          t.date.getMonth() === now.getMonth() &&
+          t.date.getFullYear() === now.getFullYear()
+      )
       .forEach((t) => {
         categoryTotals[t.category] = (categoryTotals[t.category] || 0) + t.amount;
       });
@@ -50,31 +59,22 @@ export default function BudgetsScreen() {
     return Object.entries(categoryTotals)
       .sort(([, a], [, b]) => b - a)
       .slice(0, 5)
-      .map(([category, amount]) => ({ category, amount }));
-  }, [transactions, now]);
+      .map(([category, amount], index) => ({
+        category,
+        name: categories.find((c) => c.id === category)?.name ?? category,
+        color: CHART_COLORS[index],
+        amount,
+      }));
+  }, [transactions, categories, now]);
 
-  const chartData = useMemo(() => {
-    if (topCategories.length === 0) return null;
-
-    const labels = topCategories.map((c) => c.category.substring(0, 8));
-    const data = topCategories.map((c) => c.amount);
-
-    return {
-      labels,
-      datasets: [
-        {
-          data,
-          colors: [
-            () => "#0a7ea4",
-            () => "#22C55E",
-            () => "#F59E0B",
-            () => "#EF4444",
-            () => "#8B5CF6",
-          ],
-        },
-      ],
-    };
-  }, [topCategories]);
+  // The bar chart takes labels + datasets. The pie chart takes a plain list.
+  const barData = useMemo(
+    () => ({
+      labels: topCategories.map((c) => c.name.substring(0, 8)),
+      datasets: [{ data: topCategories.map((c) => c.amount) }],
+    }),
+    [topCategories]
+  );
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat("en-IN", {
@@ -88,7 +88,7 @@ export default function BudgetsScreen() {
     const percentage = stats.percentage;
     if (percentage < 25) return "🎉 Great job! You're spending wisely!";
     if (percentage < 50) return "💪 You're doing well! Keep it up!";
-    if (percentage < 75) return "⚠️ You've spent 60% of your budget. Be careful!";
+    if (percentage < 75) return `⚠️ You've spent ${percentage}% of your budget. Be careful!`;
     if (percentage < 90) return "🚨 You're getting close to your limit!";
     if (percentage < 100) return "⛔ You're almost at your budget limit!";
     return "❌ You've exceeded your budget. Time to cut back!";
@@ -267,53 +267,64 @@ export default function BudgetsScreen() {
                   </View>
                 </View>
 
-                {chartData && (
-                  <View className="bg-surface rounded-2xl p-4 border border-border">
-                    {chartType === "pie" ? (
-                      <PieChart
-                        data={chartData as any}
-                        width={300}
-                        height={220}
-                        chartConfig={{
-                          color: (opacity = 1) => `rgba(255, 255, 255, ${opacity})`,
-                          backgroundColor: "#1e2022",
-                          backgroundGradientFrom: "#1e2022",
-                          backgroundGradientTo: "#1e2022",
-                        }}
-                        accessor="data"
-                        backgroundColor="transparent"
-                        paddingLeft="0"
-                        absolute
-                      />
-                    ) : (
-                      <BarChart
-                        data={chartData as any}
-                        width={300}
-                        height={220}
-                        yAxisLabel=""
-                        yAxisSuffix=""
-                        chartConfig={{
-                          color: (opacity = 1) => `rgba(255, 255, 255, ${opacity})`,
-                          backgroundColor: "#1e2022",
-                          backgroundGradientFrom: "#1e2022",
-                          backgroundGradientTo: "#1e2022",
-                          decimalPlaces: 0,
-                          barPercentage: 0.7,
-                        }}
-                        style={{ marginLeft: -40 }}
-                      />
-                    )}
-                  </View>
-                )}
+                <View className="bg-surface rounded-2xl p-4 border border-border items-center">
+                  {chartType === "pie" ? (
+                    <PieChart
+                      data={topCategories}
+                      width={chartWidth}
+                      height={220}
+                      chartConfig={{
+                        color: (opacity = 1) => `rgba(255, 255, 255, ${opacity})`,
+                      }}
+                      accessor="amount"
+                      backgroundColor="transparent"
+                      // Centres the pie, as the list below works as its legend
+                      paddingLeft={String(chartWidth / 4)}
+                      hasLegend={false}
+                    />
+                  ) : (
+                    <BarChart
+                      data={barData}
+                      width={chartWidth}
+                      height={220}
+                      yAxisLabel=""
+                      yAxisSuffix=""
+                      fromZero
+                      chartConfig={{
+                        color: (opacity = 1) => `rgba(255, 255, 255, ${opacity})`,
+                        backgroundColor: "#1e2022",
+                        backgroundGradientFrom: "#1e2022",
+                        backgroundGradientTo: "#1e2022",
+                        decimalPlaces: 0,
+                        barPercentage: 0.7,
+                        // Solid blue bars (the default fill is barely visible)
+                        fillShadowGradientFrom: "#0a7ea4",
+                        fillShadowGradientFromOpacity: 1,
+                        fillShadowGradientTo: "#0a7ea4",
+                        fillShadowGradientToOpacity: 1,
+                      }}
+                    />
+                  )}
+                </View>
 
                 {/* Category Details */}
                 <View className="mt-4 gap-2">
                   {topCategories.map((cat, idx) => (
                     <View key={idx} className="bg-surface rounded-lg p-3 border border-border">
                       <View className="flex-row justify-between items-center">
-                        <Text className="text-sm font-semibold text-foreground">
-                          {cat.category}
-                        </Text>
+                        <View className="flex-row items-center gap-2">
+                          <View
+                            style={{
+                              width: 10,
+                              height: 10,
+                              borderRadius: 5,
+                              backgroundColor: cat.color,
+                            }}
+                          />
+                          <Text className="text-sm font-semibold text-foreground">
+                            {cat.name}
+                          </Text>
+                        </View>
                         <Text className="text-sm font-bold text-primary">
                           {formatCurrency(cat.amount)}
                         </Text>
