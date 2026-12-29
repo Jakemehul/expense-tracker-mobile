@@ -28,7 +28,7 @@ import { getCategoryAlertsToShow, recordCategoryAlert } from "@/lib/category-ale
 import { TodaysSpendWidget } from "@/components/todays-spend-widget";
 
 function BudgetWarnings() {
-  const { getBudgetStatus } = useBudgets();
+  const { getBudgetStatus, budgets } = useBudgets();
   const now = new Date();
 
   const budgetStatuses = useMemo(() => {
@@ -36,6 +36,10 @@ function BudgetWarnings() {
       (b) => b.status !== "safe"
     );
   }, [getBudgetStatus, now]);
+
+  if (budgets.length === 0) {
+    return <Text className="text-muted text-center">No budgets set yet</Text>;
+  }
 
   if (budgetStatuses.length === 0) {
     return (
@@ -61,7 +65,7 @@ function BudgetWarnings() {
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { transactions, isLoading, categories } = useTransactions();
+  const { transactions, isLoading, categories, loadError, reload } = useTransactions();
   const { budgets } = useBudgets();
   const colors = useColors();
   const weeklyAlert = useWeeklyAlert();
@@ -190,6 +194,15 @@ export default function HomeScreen() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingBottom: 20 }}
         >
+          {loadError && (
+            <Pressable onPress={reload} className="bg-surface border border-error rounded-xl p-4 mb-4">
+              <Text className="text-error font-semibold">Could not load your saved data</Text>
+              <Text className="text-muted text-sm mt-1">
+                Nothing has been overwritten. Tap to try again.
+              </Text>
+            </Pressable>
+          )}
+
           {/* Header with Settings Button */}
           <View className="flex-row items-center justify-between mb-6">
             <View className="flex-1">

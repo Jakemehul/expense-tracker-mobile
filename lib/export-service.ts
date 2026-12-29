@@ -2,6 +2,8 @@ import { Transaction, Category } from "./types";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import * as Print from "expo-print";
+import { toCsv } from "./csv";
+import { localDateKey } from "./date-key";
 import { Platform } from "react-native";
 
 /** Stop text typed by the user from being read as HTML in a report */
@@ -52,30 +54,17 @@ export class ExportService {
   /**
    * Generate CSV content for transactions
    */
-  static generateTransactionsCsv(transactions: Transaction[]): string {
+  static generateTransactionsCsv(transactions: Transaction[], categories: Category[] = []): string {
     const headers = ["Date", "Type", "Category", "Amount", "Description"];
     const rows = transactions.map((t) => [
       new Date(t.date).toLocaleDateString("en-IN"),
       t.type.toUpperCase(),
-      t.category,
+      categoryName(t.category, categories),
       `₹${t.amount.toFixed(2)}`,
       t.description || "",
     ]);
 
-    const csvContent = [
-      headers.join(","),
-      ...rows.map((row) =>
-        row
-          .map((cell) => {
-            // Escape quotes and wrap in quotes if contains comma
-            const escaped = String(cell).replace(/"/g, '""');
-            return escaped.includes(",") ? `"${escaped}"` : escaped;
-          })
-          .join(",")
-      ),
-    ].join("\n");
-
-    return csvContent;
+    return toCsv(headers, rows);
   }
 
   /**
@@ -99,7 +88,7 @@ export class ExportService {
 
     const headers = ["Category", "Total Spending", "Transaction Count", "Average per Transaction"];
     const rows = Object.entries(categorySpending).map(([category, total]) => [
-      category,
+      categoryName(category, categories),
       `₹${total.toFixed(2)}`,
       categoryTransactionCount[category],
       `₹${(total / categoryTransactionCount[category]).toFixed(2)}`,
@@ -112,19 +101,7 @@ export class ExportService {
       return bAmount - aAmount;
     });
 
-    const csvContent = [
-      headers.join(","),
-      ...rows.map((row) =>
-        row
-          .map((cell) => {
-            const escaped = String(cell).replace(/"/g, '""');
-            return escaped.includes(",") ? `"${escaped}"` : escaped;
-          })
-          .join(",")
-      ),
-    ].join("\n");
-
-    return csvContent;
+    return toCsv(headers, rows);
   }
 
   /**
@@ -150,19 +127,7 @@ export class ExportService {
       ["Export Date", new Date().toLocaleString("en-IN")],
     ];
 
-    const csvContent = [
-      headers.join(","),
-      ...rows.map((row) =>
-        row
-          .map((cell) => {
-            const escaped = String(cell).replace(/"/g, '""');
-            return escaped.includes(",") ? `"${escaped}"` : escaped;
-          })
-          .join(",")
-      ),
-    ].join("\n");
-
-    return csvContent;
+    return toCsv(headers, rows);
   }
 
   /**
@@ -358,13 +323,13 @@ export class ExportService {
   /**
    * Export transactions to CSV file
    */
-  static async exportTransactionsCsv(transactions: Transaction[]): Promise<void> {
+  static async exportTransactionsCsv(transactions: Transaction[], categories: Category[] = []): Promise<void> {
     try {
-      const csvContent = this.generateTransactionsCsv(transactions);
-      const fileName = `expense-tracker-transactions-${new Date().toISOString().split("T")[0]}.csv`;
+      const csvContent = this.generateTransactionsCsv(transactions, categories);
+      const fileName = `expense-tracker-transactions-${localDateKey()}.csv`;
       const filePath = `${FileSystem.documentDirectory}${fileName}`;
 
-      await FileSystem.writeAsStringAsync(filePath, csvContent);
+      await FileSystem.writeAsStringAsync(filePath, "\uFEFF" + csvContent);
 
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(filePath, {
@@ -389,10 +354,10 @@ export class ExportService {
   ): Promise<void> {
     try {
       const csvContent = this.generateCategorySpendingCsv(transactions, categories);
-      const fileName = `expense-tracker-category-spending-${new Date().toISOString().split("T")[0]}.csv`;
+      const fileName = `expense-tracker-category-spending-${localDateKey()}.csv`;
       const filePath = `${FileSystem.documentDirectory}${fileName}`;
 
-      await FileSystem.writeAsStringAsync(filePath, csvContent);
+      await FileSystem.writeAsStringAsync(filePath, "\uFEFF" + csvContent);
 
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(filePath, {
@@ -414,10 +379,10 @@ export class ExportService {
   static async exportSummaryReportCsv(transactions: Transaction[]): Promise<void> {
     try {
       const csvContent = this.generateSummaryReportCsv(transactions);
-      const fileName = `expense-tracker-summary-${new Date().toISOString().split("T")[0]}.csv`;
+      const fileName = `expense-tracker-summary-${localDateKey()}.csv`;
       const filePath = `${FileSystem.documentDirectory}${fileName}`;
 
-      await FileSystem.writeAsStringAsync(filePath, csvContent);
+      await FileSystem.writeAsStringAsync(filePath, "\uFEFF" + csvContent);
 
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(filePath, {

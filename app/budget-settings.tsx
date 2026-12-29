@@ -9,6 +9,7 @@ import {
   Alert,
   FlatList,
 } from "react-native";
+import { parseAmount } from "@/lib/amount";
 import { useRouter } from "expo-router";
 import { ScreenContainer } from "@/components/screen-container";
 import { useBudgets } from "@/lib/budget-context";
@@ -33,8 +34,8 @@ export default function BudgetSettingsScreen() {
       return;
     }
 
-    const amount = parseFloat(budgetAmount);
-    if (isNaN(amount) || amount <= 0) {
+    const amount = parseAmount(budgetAmount);
+    if (amount === null) {
       Alert.alert("Error", "Please enter a valid budget amount");
       return;
     }
@@ -45,7 +46,7 @@ export default function BudgetSettingsScreen() {
         Alert.alert("Success", "Budget updated");
       } else {
         await addBudget(selectedCategory, amount);
-        Alert.alert("Success", "Budget added");
+        Alert.alert("Success", "Budget saved");
       }
       setShowAddModal(false);
       setSelectedCategory("");

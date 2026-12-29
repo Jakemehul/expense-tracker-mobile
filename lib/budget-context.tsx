@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useState, useRef } from "react";
+import { upsertBudget, dedupeBudgets } from "./budget-utils";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Budget, BudgetStatus } from "./types";
 import { useTransactions } from "./transaction-context";
@@ -23,6 +24,9 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
   const { transactions, categories } = useTransactions();
 
   // Load budgets from AsyncStorage on mount
+  // Stays false until saved budgets are read, so a failed load is never overwritten
+  const canWrite = useRef(false);
+
   useEffect(() => {
     const loadBudgets = async () => {
       try {
@@ -30,13 +34,16 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
         if (budgetsData) {
           const parsed = JSON.parse(budgetsData);
           setBudgets(
-            parsed.map((b: any) => ({
-              ...b,
-              createdAt: new Date(b.createdAt),
-              updatedAt: new Date(b.updatedAt),
-            }))
+            dedupeBudgets(
+              parsed.map((b: any) => ({
+                ...b,
+                createdAt: new Date(b.createdAt),
+                updatedAt: new Date(b.updatedAt),
+              }))
+            )
           );
         }
+        canWrite.current = true;
       } catch (error) {
         console.error("Error loading budgets:", error);
       } finally {
@@ -47,21 +54,19 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
     loadBudgets();
   }, []);
 
-  const addBudget = async (categoryId: string, limit: number) => {
-    const newBudget: Budget = {
-      id: Date.now().toString(),
-      categoryId,
-      limit,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    };
+  const assertCanWrite = () => {
+    if (!canWrite.current) throw new Error("Saved budgets are not loaded");
+  };
 
-    const updated = [...budgets, newBudget];
+  const addBudget = async (categoryId: string, limit: number) => {
+    assertCanWrite();
+    const updated = upsertBudget(budgets, categoryId, limit, Date.now().toString(), new Date());
     setBudgets(updated);
     await AsyncStorage.setItem(BUDGETS_KEY, JSON.stringify(updated));
   };
 
   const updateBudget = async (id: string, limit: number) => {
+    assertCanWrite();
     const updated = budgets.map((b) =>
       b.id === id
         ? {
@@ -76,6 +81,7 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
   };
 
   const deleteBudget = async (id: string) => {
+    assertCanWrite();
     const updated = budgets.filter((b) => b.id !== id);
     setBudgets(updated);
     await AsyncStorage.setItem(BUDGETS_KEY, JSON.stringify(updated));

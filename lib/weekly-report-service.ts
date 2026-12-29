@@ -1,5 +1,6 @@
 import { Transaction } from "./types";
 import { getWeekStart } from "./weekly-alert-service";
+import { localDateKey } from "./date-key";
 
 export interface WeeklyReportData {
   weekStart: Date;
@@ -117,11 +118,11 @@ export function generateWeeklyReport(
   for (let i = 0; i < 7; i++) {
     const date = new Date(weekStart);
     date.setDate(date.getDate() + i);
-    const dateKey = date.toISOString().split("T")[0];
+    const dateKey = localDateKey(date);
 
     const dayTransactions = weekTransactions.filter((t) => {
       const tDate = new Date(t.date);
-      return tDate.toISOString().split("T")[0] === dateKey;
+      return localDateKey(tDate) === dateKey;
     });
 
     const daySpent = dayTransactions

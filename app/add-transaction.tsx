@@ -7,6 +7,7 @@ import {
   Pressable,
   Modal,
 } from "react-native";
+import { parseAmount } from "@/lib/amount";
 import { useRouter } from "expo-router";
 import { ScreenContainer } from "@/components/screen-container";
 import { useTransactions } from "@/lib/transaction-context";
@@ -38,10 +39,16 @@ export default function AddTransactionScreen() {
       return;
     }
 
+    const parsedAmount = parseAmount(amount);
+    if (parsedAmount === null) {
+      alert("Please enter a valid amount above 0");
+      return;
+    }
+
     try {
       await addTransaction({
         type,
-        amount: parseFloat(amount),
+        amount: parsedAmount,
         category: selectedCategory,
         date,
         description,

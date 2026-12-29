@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Transaction, Category, DEFAULT_CATEGORIES } from "./types";
+import { categoryShares } from "./category-share";
 
 interface TransactionContextType {
   transactions: Transaction[];
@@ -17,6 +18,9 @@ interface TransactionContextType {
     byCategory: Record<string, { amount: number; percentage: number; icon: string; color: string }>;
   };
   isLoading: boolean;
+  loadError: boolean;
+  reload: () => Promise<void>;
+  clearTransactions: () => Promise<void>;
 }
 
 const TransactionContext = createContext<TransactionContextType | undefined>(undefined);
@@ -29,9 +33,15 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
   const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Load data from AsyncStorage on mount
-  useEffect(() => {
-    const loadData = async () => {
+  const [loadError, setLoadError] = useState(false);
+  // Stays false until saved data has been read, so a failed load can never be overwritten
+  const canWrite = useRef(false);
+
+  const assertCanWrite = () => {
+    if (!canWrite.current) throw new Error("Saved data is not loaded yet");
+  };
+
+  const loadData = async () => {
       try {
         const [transactionsData, categoriesData] = await Promise.all([
           AsyncStorage.getItem(TRANSACTIONS_KEY),
@@ -43,6 +53,7 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
           setTransactions(
             parsed.map((t: any) => ({
               ...t,
+              amount: Number.isFinite(t.amount) ? t.amount : 0, // older bad saves
               date: new Date(t.date),
               createdAt: new Date(t.createdAt),
             }))
@@ -65,17 +76,30 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
           // Save default categories if none exist
           await AsyncStorage.setItem(CATEGORIES_KEY, JSON.stringify(DEFAULT_CATEGORIES));
         }
+        canWrite.current = true;
+        setLoadError(false);
       } catch (error) {
         console.error("Error loading data:", error);
+        setLoadError(true);
       } finally {
         setIsLoading(false);
       }
-    };
+  };
 
+  // Load data from AsyncStorage on mount
+  useEffect(() => {
     loadData();
   }, []);
 
+  const clearTransactions = async () => {
+    await AsyncStorage.removeItem(TRANSACTIONS_KEY);
+    setTransactions([]);
+    canWrite.current = true;
+    setLoadError(false);
+  };
+
   const addTransaction = async (transaction: Omit<Transaction, "id" | "createdAt">) => {
+    assertCanWrite();
     const newTransaction: Transaction = {
       ...transaction,
       id: Date.now().toString(),
@@ -88,18 +112,21 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
   };
 
   const deleteTransaction = async (id: string) => {
+    assertCanWrite();
     const updated = transactions.filter((t) => t.id !== id);
     setTransactions(updated);
     await AsyncStorage.setItem(TRANSACTIONS_KEY, JSON.stringify(updated));
   };
 
   const updateTransaction = async (id: string, updates: Partial<Transaction>) => {
+    assertCanWrite();
     const updated = transactions.map((t) => (t.id === id ? { ...t, ...updates } : t));
     setTransactions(updated);
     await AsyncStorage.setItem(TRANSACTIONS_KEY, JSON.stringify(updated));
   };
 
   const addCategory = async (category: Omit<Category, "id">) => {
+    assertCanWrite();
     const newCategory: Category = {
       ...category,
       id: Date.now().toString(),
@@ -111,6 +138,7 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
   };
 
   const deleteCategory = async (id: string) => {
+    assertCanWrite();
     const updated = categories.filter((c) => c.id !== id);
     setCategories(updated);
     await AsyncStorage.setItem(CATEGORIES_KEY, JSON.stringify(updated));
@@ -145,10 +173,10 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
       byCategory[t.category].amount += t.amount;
     });
 
-    // Calculate percentages
-    const totalAmount = Object.values(byCategory).reduce((sum, cat) => sum + cat.amount, 0);
+    // Percentages: expenses against total expense, income against total income
     Object.keys(byCategory).forEach((key) => {
-      byCategory[key].percentage = totalAmount > 0 ? (byCategory[key].amount / totalAmount) * 100 : 0;
+      const type = monthTransactions.find((t) => t.category === key)!.type;
+      byCategory[key].percentage = categoryShares(byCategory[key].amount, type, totalIncome, totalExpense);
     });
 
     return {
@@ -171,6 +199,9 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
         deleteCategory,
         getMonthlyStats,
         isLoading,
+        loadError,
+        reload: loadData,
+        clearTransactions,
       }}
     >
       {children}

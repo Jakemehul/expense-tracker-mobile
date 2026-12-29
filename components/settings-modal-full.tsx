@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { syncDailyReminder } from "@/lib/daily-reminder-scheduler";
 import {
   ScrollView,
   Text,
@@ -11,7 +12,6 @@ import {
 } from "react-native";
 import { useTransactions } from "@/lib/transaction-context";
 import { useRouter } from "expo-router";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ExportService } from "@/lib/export-service";
 import { useColors } from "@/hooks/use-colors";
 import {
@@ -37,7 +37,7 @@ interface SettingsModalProps {
  */
 export function SettingsModalFull({ visible, onClose }: SettingsModalProps) {
   const router = useRouter();
-  const { transactions, categories } = useTransactions();
+  const { transactions, categories, clearTransactions } = useTransactions();
   const colors = useColors();
   const [showExportModal, setShowExportModal] = useState(false);
   const [reminderEnabled, setReminderEnabled] = useState(false);
@@ -63,25 +63,26 @@ export function SettingsModalFull({ visible, onClose }: SettingsModalProps) {
   const handleToggleReminder = async () => {
     const newState = !reminderEnabled;
     setReminderEnabled(newState);
-    if (newState) {
-      await updateReminderSettings({ enabled: true, time: reminderTime });
-    } else {
+    await updateReminderSettings({ enabled: newState, time: reminderTime });
+    const scheduled = await syncDailyReminder().catch(() => false);
+    if (!scheduled) {
+      setReminderEnabled(false);
       await updateReminderSettings({ enabled: false });
+      Alert.alert("Reminder not set", "Allow notifications for this app in your phone settings, then try again.");
     }
   };
 
   const handleSaveTime = async () => {
     const newTime = createTimeString(selectedHour, selectedMinute);
     setReminderTime(newTime);
-    if (reminderEnabled) {
-      await updateReminderSettings({ time: newTime });
-    }
+    await updateReminderSettings({ time: newTime });
+    await syncDailyReminder().catch(() => false);
     setShowTimeModal(false);
   };
 
   const handleExportTransactionsCsv = async () => {
     try {
-      await ExportService.exportTransactionsCsv(transactions);
+      await ExportService.exportTransactionsCsv(transactions, categories);
       Alert.alert("Success", "Transactions exported as CSV");
       setShowExportModal(false);
     } catch (error) {
@@ -140,7 +141,7 @@ export function SettingsModalFull({ visible, onClose }: SettingsModalProps) {
           style: "destructive",
           onPress: async () => {
             try {
-              await AsyncStorage.removeItem("@expense_tracker_transactions");
+              await clearTransactions();
               Alert.alert("Success", "All transactions have been deleted");
             } catch (error) {
               Alert.alert("Error", "Failed to clear data");

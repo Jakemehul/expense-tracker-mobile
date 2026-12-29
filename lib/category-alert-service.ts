@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getAlertThresholds } from "./alert-threshold-service";
+import { localDateKey } from "./date-key";
 
 const CATEGORY_ALERT_KEY = "@expense_tracker_category_alerts";
 
@@ -55,7 +56,7 @@ export async function shouldAlertForCategory(
 
   try {
     const alerts = await getCategoryAlerts();
-    const today = new Date().toISOString().split("T")[0];
+    const today = localDateKey();
 
     const categoryAlert = alerts[categoryId];
 
@@ -88,7 +89,7 @@ export async function recordCategoryAlert(
 ): Promise<void> {
   try {
     const alerts = await getCategoryAlerts();
-    const today = new Date().toISOString().split("T")[0];
+    const today = localDateKey();
     const percentage = limit > 0 ? (spent / limit) * 100 : 0;
 
     alerts[categoryId] = {
@@ -115,7 +116,7 @@ export async function getCategoryAlertsToShow(
   budgets: any[],
   categories: any[]
 ): Promise<CategoryAlertRecord[]> {
-  const today = new Date().toISOString().split("T")[0];
+  const today = localDateKey();
   const thresholds = await getAlertThresholds();
   const alerts: CategoryAlertRecord[] = [];
 

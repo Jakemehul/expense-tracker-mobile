@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { syncDailyReminder, DAILY_REMINDER_ID } from "./daily-reminder-scheduler";
 import * as Notifications from "expo-notifications";
 import { createContext, useContext, useEffect, useState } from "react";
 import type { NotificationBehavior } from "expo-notifications";
@@ -61,13 +62,20 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     };
 
     loadReminders();
+    // Re-create the daily reminder for people who switched it on earlier
+    syncDailyReminder().catch((error) => console.error("Error syncing daily reminder:", error));
   }, []);
 
   // Schedule notifications when reminders change
   useEffect(() => {
     const scheduleNotifications = async () => {
-      // Cancel all existing notifications
-      await Notifications.cancelAllScheduledNotificationsAsync();
+      // Replace the custom reminders only; leave the daily reminder from Settings alone
+      const existing = await Notifications.getAllScheduledNotificationsAsync();
+      for (const item of existing) {
+        if (item.identifier !== DAILY_REMINDER_ID) {
+          await Notifications.cancelScheduledNotificationAsync(item.identifier);
+        }
+      }
 
       // Schedule new notifications
       for (const reminder of reminders) {
@@ -75,11 +83,10 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
 
         for (const day of reminder.days) {
           const trigger: any = {
-            type: Notifications.SchedulableTriggerInputTypes.CALENDAR,
-            weekday: day === 0 ? 7 : day, // Convert 0-6 to 1-7 (1 = Sunday in Expo)
+            type: Notifications.SchedulableTriggerInputTypes.WEEKLY, // CALENDAR is iOS only
+            weekday: day + 1, // ours: 0 = Sunday, Expo: 1 = Sunday
             hour: reminder.hour,
             minute: reminder.minute,
-            repeats: true,
           };
 
           try {

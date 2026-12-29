@@ -9,6 +9,7 @@ import {
   Alert,
   FlatList,
 } from "react-native";
+import { parseAmount } from "@/lib/amount";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ScreenContainer } from "@/components/screen-container";
 import { useTransactions } from "@/lib/transaction-context";
@@ -62,8 +63,8 @@ export default function EditTransactionScreen() {
       return;
     }
 
-    const parsedAmount = parseFloat(amount);
-    if (isNaN(parsedAmount) || parsedAmount <= 0) {
+    const parsedAmount = parseAmount(amount);
+    if (parsedAmount === null) {
       Alert.alert("Error", "Please enter a valid amount");
       return;
     }
@@ -91,8 +92,8 @@ export default function EditTransactionScreen() {
 
   const formatCurrency = (value: string) => {
     if (!value) return "";
-    const num = parseFloat(value);
-    if (isNaN(num)) return value;
+    const num = parseAmount(value);
+    if (num === null) return value;
     return new Intl.NumberFormat("en-IN", {
       style: "currency",
       currency: "INR",

@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { localDateKey } from "./date-key";
 
 const REMINDER_SETTINGS_KEY = "@expense_tracker_daily_reminder";
 
@@ -64,7 +65,7 @@ export async function shouldShowReminder(): Promise<boolean> {
     const settings = await getReminderSettings();
     if (!settings.enabled) return false;
 
-    const today = new Date().toISOString().split("T")[0];
+    const today = localDateKey();
     const lastReminderDate = settings.lastReminderDate;
 
     // Show if it's a new day
@@ -80,7 +81,7 @@ export async function shouldShowReminder(): Promise<boolean> {
  */
 export async function recordReminderShown(): Promise<void> {
   try {
-    const today = new Date().toISOString().split("T")[0];
+    const today = localDateKey();
     const settings = await getReminderSettings();
     settings.lastReminderDate = today;
     await AsyncStorage.setItem(REMINDER_SETTINGS_KEY, JSON.stringify(settings));
