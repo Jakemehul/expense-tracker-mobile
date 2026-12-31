@@ -16,6 +16,7 @@ import { useTransactions } from "@/lib/transaction-context";
 import { DatePicker } from "@/components/date-picker";
 import { PhotoPickerButton } from "@/components/photo-picker-button";
 import { ReceiptPhotoDisplay } from "@/components/receipt-photo-display";
+import { useDiscardWarning } from "@/hooks/use-discard-warning";
 import { useState, useEffect, useMemo } from "react";
 
 export default function EditTransactionScreen() {
@@ -42,6 +43,17 @@ export default function EditTransactionScreen() {
   const selectedCategoryObj = useMemo(() => {
     return categories.find((c) => c.id === selectedCategory);
   }, [categories, selectedCategory]);
+
+  // Different from what is stored means leaving would lose an edit
+  const hasChanges =
+    transaction !== undefined &&
+    (type !== transaction.type ||
+      amount !== transaction.amount.toString() ||
+      selectedCategory !== transaction.category ||
+      date.toDateString() !== new Date(transaction.date).toDateString() ||
+      description !== (transaction.description || "") ||
+      photoUri !== transaction.photoUri);
+  const markSaved = useDiscardWarning(hasChanges);
 
   if (!transaction) {
     return (
@@ -78,6 +90,7 @@ export default function EditTransactionScreen() {
         description,
         photoUri,
       });
+      markSaved();
 
       Alert.alert("Success", "Transaction updated successfully", [
         {

@@ -16,6 +16,7 @@ import { DatePicker } from "@/components/date-picker";
 import { PhotoPickerButton } from "@/components/photo-picker-button";
 import { ReceiptPhotoDisplay } from "@/components/receipt-photo-display";
 import { UPIPaymentModal, type UPIPaymentData } from "@/components/upi-payment-modal";
+import { useDiscardWarning } from "@/hooks/use-discard-warning";
 import { useState } from "react";
 
 export default function AddTransactionScreen() {
@@ -30,6 +31,16 @@ export default function AddTransactionScreen() {
   const [showCategoryPicker, setShowCategoryPicker] = useState(false);
   const [photoUri, setPhotoUri] = useState<string | undefined>(undefined);
   const [showUPIModal, setShowUPIModal] = useState(false);
+
+  // Anything entered that would be lost by leaving (date starts as today)
+  const [openedOn] = useState(() => new Date().toDateString());
+  const hasChanges =
+    amount !== "" ||
+    description !== "" ||
+    selectedCategory !== "" ||
+    photoUri !== undefined ||
+    date.toDateString() !== openedOn;
+  const markSaved = useDiscardWarning(hasChanges);
 
   const filteredCategories = categories.filter((c) => c.type === type || c.type === "both");
 
@@ -54,6 +65,7 @@ export default function AddTransactionScreen() {
         description,
         photoUri,
       });
+      markSaved();
       router.back();
     } catch (error) {
       console.error("Error adding transaction:", error);
