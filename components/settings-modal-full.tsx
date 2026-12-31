@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from "react";
 import { syncDailyReminder } from "@/lib/daily-reminder-scheduler";
-import { runReminderTest } from "@/lib/reminder-diagnostics";
 import {
   ScrollView,
   Text,
@@ -46,7 +45,6 @@ export function SettingsModalFull({ visible, onClose }: SettingsModalProps) {
   const [showTimeModal, setShowTimeModal] = useState(false);
   const [selectedHour, setSelectedHour] = useState(9);
   const [selectedMinute, setSelectedMinute] = useState(0);
-  const [testReport, setTestReport] = useState("");
   const { themePreference, setThemePreference } = useThemeContext();
 
   // Load reminder settings on mount
@@ -72,12 +70,6 @@ export function SettingsModalFull({ visible, onClose }: SettingsModalProps) {
       await updateReminderSettings({ enabled: false });
       Alert.alert("Reminder not set", "Allow notifications for this app in your phone settings, then try again.");
     }
-  };
-
-  // TEMPORARY: runs the reminder checks and shows the result under the button
-  const handleTestReminder = async () => {
-    setTestReport("Testing...");
-    setTestReport(await runReminderTest());
   };
 
   const handleSaveTime = async () => {
@@ -290,22 +282,6 @@ export function SettingsModalFull({ visible, onClose }: SettingsModalProps) {
                         </Text>
                       </View>
                     </TouchableOpacity>
-                  )}
-
-                  {/* TEMPORARY: reminder test, remove once the reminder works */}
-                  <TouchableOpacity
-                    onPress={handleTestReminder}
-                    className="rounded-lg p-3 border mt-3"
-                    style={{ borderColor: colors.border, backgroundColor: colors.background }}
-                  >
-                    <Text className="text-foreground font-semibold text-center">
-                      🧪 Test reminder
-                    </Text>
-                  </TouchableOpacity>
-                  {testReport !== "" && (
-                    <Text selectable className="text-xs text-foreground mt-3">
-                      {testReport}
-                    </Text>
                   )}
                 </View>
               </View>
