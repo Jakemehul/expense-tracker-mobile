@@ -254,7 +254,7 @@ export default function AddTransactionScreen() {
       />
 
       {/* Category Picker Modal */}
-      <Modal visible={showCategoryPicker} transparent animationType="slide">
+      <Modal visible={showCategoryPicker} transparent animationType="slide" onRequestClose={() => setShowCategoryPicker(false)}>
         <View className="flex-1 bg-black/50 justify-end">
           <View className="bg-background rounded-t-3xl p-4">
             <View className="mb-4 flex-row items-center justify-between">

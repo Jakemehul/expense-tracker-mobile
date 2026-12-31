@@ -250,7 +250,7 @@ export default function EditTransactionScreen() {
       </ScrollView>
 
       {/* Category Modal */}
-      <Modal visible={showCategoryModal} transparent animationType="slide">
+      <Modal visible={showCategoryModal} transparent animationType="slide" onRequestClose={() => setShowCategoryModal(false)}>
         <View className="flex-1 bg-black/50 justify-end">
           <View className="bg-background rounded-t-3xl p-4 max-h-2/3">
             <View className="mb-4 flex-row items-center justify-between">

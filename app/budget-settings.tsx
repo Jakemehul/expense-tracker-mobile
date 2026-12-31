@@ -173,7 +173,15 @@ export default function BudgetSettingsScreen() {
       </ScrollView>
 
       {/* Add/Edit Budget Modal */}
-      <Modal visible={showAddModal} transparent animationType="slide">
+      <Modal
+        visible={showAddModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => {
+          setShowAddModal(false);
+          setEditingBudgetId(null);
+        }}
+      >
         <View className="flex-1 bg-black/50 justify-end">
           <View className="bg-background rounded-t-3xl p-4">
             <View className="mb-4 flex-row items-center justify-between">

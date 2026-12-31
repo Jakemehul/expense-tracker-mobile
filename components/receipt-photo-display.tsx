@@ -81,7 +81,7 @@ export function ReceiptPhotoDisplay({
       </View>
 
       {/* Full Image Modal */}
-      <Modal visible={showFullImage} transparent animationType="fade">
+      <Modal visible={showFullImage} transparent animationType="fade" onRequestClose={() => setShowFullImage(false)}>
         <View className="flex-1 bg-black/90 items-center justify-center">
           <Pressable
             className="absolute inset-0"

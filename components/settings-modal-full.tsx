@@ -154,7 +154,7 @@ export function SettingsModalFull({ visible, onClose }: SettingsModalProps) {
 
   return (
     <>
-      <Modal visible={visible} transparent animationType="slide">
+      <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
         <View className="flex-1 bg-black/50 justify-end">
           <View
             className="rounded-t-3xl p-6 max-h-[90%]"
@@ -406,7 +406,7 @@ export function SettingsModalFull({ visible, onClose }: SettingsModalProps) {
       </Modal>
 
       {/* Time Picker Modal */}
-      <Modal visible={showTimeModal} transparent animationType="slide">
+      <Modal visible={showTimeModal} transparent animationType="slide" onRequestClose={() => setShowTimeModal(false)}>
         <View className="flex-1 bg-black/50 justify-end">
           <View
             className="rounded-t-3xl p-6"
@@ -491,7 +491,7 @@ export function SettingsModalFull({ visible, onClose }: SettingsModalProps) {
       </Modal>
 
       {/* Export Modal */}
-      <Modal visible={showExportModal} transparent animationType="fade">
+      <Modal visible={showExportModal} transparent animationType="fade" onRequestClose={() => setShowExportModal(false)}>
         <View className="flex-1 bg-black/50 justify-center items-center p-4">
           <View
             className="rounded-3xl p-6 w-full max-w-sm gap-3"
